@@ -1,30 +1,29 @@
 import { ref, getDownloadURL, listAll } from 'firebase/storage';
 import { storage } from '../firebase';
 
-export const getAllQuoteImages = async () => {
-    const quoteRef = ref(storage, 'quotes');
-    const result = await listAll(quotesRef);
+export const getAllQuoteImages = async (folderPath = 'images') => {
+    
+    try {
 
-    const urls = await Promise.all(
-        result.items.map(async (itemRef) => {
-            const url = await getDownloadURL(itemRef);
-            return {
-                id: itemRef.name,
-                url: url,
-                name: itemRef.name
-            };
-        })
-    );
+        //Create a reference to the folder containing images
+        const quoteRef = ref(storage, folderPath);
 
-    return urls;
-}
+        //List all items in the folder
+        const result = await listAll(quoteRef);
 
-export const getRandomQuoteImage = async () => {
-    const quotes = await getAllQuoteImages();
-    return quotes[Math.floor(Math.random() * quotes.length)];
-}
+        //Get download URLSs from all items
+        const urlPromises = result.items.map(itemRef => getDownloadURL(itemRef));
+        const urls = await Promise.all(urlPromises);
 
-export const getQuoteImage = async (imageName) => {
-    const imageRef = ref(storage, `quotes/${imageName}`);
-    return await getDownloadURL(imageRef);
-}
+        //Return array of objects with URL and metadata
+        return result.items.map((itemRef, index) => ({
+            name: itemRef.name,
+            fullPath: itemRef.fullPath,
+            url: urls[index]
+        }));
+    } catch (error){
+        console.error('Error fetching images:', error);
+        throw error;
+    }
+
+};
